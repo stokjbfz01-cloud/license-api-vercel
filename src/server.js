@@ -4,6 +4,7 @@ import rateLimit from 'express-rate-limit';
 import { config } from './config.js';
 import { db, initDb } from './db.js';
 import { licenseRouter } from './routes/license.js';
+import { legacyLicenseRouter } from './routes/legacy-license.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -35,6 +36,8 @@ const limiter = rateLimit({
 });
 
 app.use('/api/v1/license', limiter, licenseRouter);
+// Backward-compatible endpoint for the app's existing key/hwid/productType payload.
+app.use('/api/license', limiter, legacyLicenseRouter);
 
 app.use((error, _req, res, _next) => {
   if (error?.type === 'entity.parse.failed') {
