@@ -1,64 +1,92 @@
-import { db, initDb } from '../db.js';
-import { config } from '../config.js';
-import { hashLicenseKey } from '../utils/license-hash.js';
+import { Router } from 'express';
+import { activateLicense } from '../services/license-service.js';
 
-function failure(code, message) {
-  return { valid: false, code, message };
-}
+export const licenseRouter = Router();
 
-export async function activateLicense({ licenseKey, deviceId, applicationId }) {
-  await initDb();
-  const keyHash = hashLicenseKey(licenseKey, config.licenseHashSecret);
+// POST /api/v1/license/activate
+// Body: { licenseKey, deviceId, applicationId }
+licenseRouter.post('/activate', async (req, res, next) => {
+  try {
+    const licenseKey = typeof req.body?.licenseKey === 'string'
+      ? req.body.licenseKey.trim()
+      : '';
+    const deviceId = typeof req.body?.deviceId === 'string'
+      ? req.body.deviceId.trim()
+      : '';
+    const applicationId = typeof req.body?.applicationId === 'string'
+      ? req.body.applicationId.trim()
+      : '';
 
-  const lookup = await db.execute({
-    sql: `SELECT id, application_id, status, bound_device_id, expires_at
-          FROM licenses WHERE key_hash = ? LIMIT 1`,
-    args: [keyHash]
-  });
-  const license = lookup.rows[0];
-
-  if (!license) return failure('KEY_INVALID', 'License key tidak ditemukan.');
-  if (license.status !== 'active') {
-    return failure('KEY_REVOKED', 'License key sudah dinonaktifkan.');
-  }
-  if (license.application_id !== applicationId) {
-    return failure('APPLICATION_MISMATCH', 'License key tidak berlaku untuk aplikasi ini.');
-  }
-
-  if (license.expires_at) {
-    const expiry = Date.parse(String(license.expires_at));
-    if (!Number.isFinite(expiry) || expiry <= Date.now()) {
-      return failure('KEY_EXPIRED', 'Masa berlaku license key telah berakhir.');
+    if (!licenseKey || !deviceId || !applicationId) {
+      return res.status(400).json({
+        valid: false,
+        code: 'MISSING_PARAMETER',
+        message: 'licenseKey, deviceId, dan applicationId wajib diisi.'
+      });
     }
-  }
 
-  // Atomic conditional update: only the first device can bind an unbound key.
-  const update = await db.execute({
-    sql: `UPDATE licenses
-          SET bound_device_id = COALESCE(bound_device_id, ?),
-              last_seen_at = CURRENT_TIMESTAMP
-          WHERE id = ?
-            AND (bound_device_id IS NULL OR bound_device_id = ?)
-            AND status = 'active'`,
-    args: [deviceId, license.id, deviceId]
-  });
+    if (licenseKey.length > 128 || deviceId.length > 256 || applicationId.length > 160) {
+      return res.status(400).json({
+        valid: false,
+        code: 'INVALID_PARAMETER',
+        message: 'Panjang salah satu parameter tidak valid.'
+      });
+    }
 
-  if (Number(update.rowsAffected) === 0) {
-    const latest = await db.execute({
-      sql: 'SELECT bound_device_id FROM licenses WHERE id = ? LIMIT 1',
-      args: [license.id]
+    const result = await activateLicense({
+      licenseKey,
+      deviceId,
+      applicationId
     });
-    const currentDevice = latest.rows[0]?.bound_device_id;
-    if (currentDevice !== deviceId) {
-      return failure('DEVICE_MISMATCH', 'License key sudah terikat ke perangkat lain.');
-    }
-    return failure('LICENSE_UNAVAILABLE', 'Lisensi tidak dapat diaktifkan saat ini. Coba lagi.');
-  }
 
-  return {
-    valid: true,
-    code: 'LICENSE_VALID',
-    message: 'Lisensi berhasil divalidasi.',
-    expiresAt: license.expires_at ?? null
-  };
-}
+    return res.status(200).json(result);
+  } catch (error) {
+    return next(error);
+  }
+});
+import { Router } from 'express';
+import { activateLicense } from '../services/license-service.js';
+
+export const licenseRouter = Router();
+
+// POST /api/v1/license/activate
+// Body: { licenseKey, deviceId, applicationId }
+licenseRouter.post('/activate', async (req, res, next) => {
+  try {
+    const licenseKey = typeof req.body?.licenseKey === 'string'
+      ? req.body.licenseKey.trim()
+      : '';
+    const deviceId = typeof req.body?.deviceId === 'string'
+      ? req.body.deviceId.trim()
+      : '';
+    const applicationId = typeof req.body?.applicationId === 'string'
+      ? req.body.applicationId.trim()
+      : '';
+
+    if (!licenseKey || !deviceId || !applicationId) {
+      return res.status(400).json({
+        valid: false,
+        code: 'MISSING_PARAMETER',
+        message: 'licenseKey, deviceId, dan applicationId wajib diisi.'
+      });
+    }
+
+    if (licenseKey.length > 128 || deviceId.length > 256 || applicationId.length > 160) {
+      return res.status(400).json({
+        valid: false,
+        code: 'INVALID_PARAMETER',
+        message: 'Panjang salah satu parameter tidak valid.'
+      });
+    }
+
+    const result = await activateLicense({
+      licenseKey,
+      deviceId,
+      applicationId
+    });
+
+    return res.status(200).json(result);
+  } catch (error) {
+    return next(error);
+  }
+});
