@@ -26,7 +26,7 @@ for (let i = 0; i < args.length; i += 1) {
 
 if (!applicationId || applicationId.length > 160) {
   console.error('Penggunaan: npm run create-key -- <applicationId> [--key <custom-key>] [--expires-at <ISO-8601>]');
-  console.error('Contoh custom: npm run create-key -- apk --key "HiFin-Mods-Crack"');
+  console.error('Contoh custom: npm run create-key -- apk --key "HiFin-2010"');
   process.exit(1);
 }
 
