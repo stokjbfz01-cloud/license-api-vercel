@@ -1,0 +1,20 @@
+{
+  "name": "owner-license-api-vercel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Example license API for software you own, using Express, Vercel and Turso/libSQL",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "create-key": "node scripts/create-key.js"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0"
+  }
+}
